@@ -1096,25 +1096,33 @@ async function openQrModal() {
   const currentHost = location.hostname;
   const isLocalHost = !currentHost || currentHost === 'localhost' || currentHost === '127.0.0.1';
 
-  try {
-    const info = await Api.request('system.info');
-    const port = info.port || 3000;
-    const lanIps = Array.isArray(info.lanIps) ? info.lanIps : [];
-    lanIps.forEach(ip => urls.push(`http://${ip}:${port}`));
-  } catch {}
-
   if (!isLocalHost && location.origin.startsWith('http')) {
-    urls.unshift(location.origin);
-  }
-  if (!urls.length) {
-    urls.push(location.origin && location.origin.startsWith('http') ? location.origin : 'http://localhost:3000');
+    urls.push(location.origin);
+  } else {
+    try {
+      const info = await Api.request('system.info');
+      const port = info.port || 3000;
+      const lanIps = Array.isArray(info.lanIps) ? info.lanIps : [];
+      lanIps.forEach(ip => urls.push(`http://${ip}:${port}`));
+    } catch {}
+    if (!urls.length) urls.push('http://localhost:3000');
   }
   urls = [...new Set(urls)];
 
   let selectedUrl = urls[0];
 
+  const makeQrHtml = (text) => {
+    if (typeof qrcode === 'function') {
+      const qr = qrcode(0, 'Q');
+      qr.addData(text);
+      qr.make();
+      return qr.createImgTag(6, 16);
+    }
+    return QrGen.makeSvg(text);
+  };
+
   const renderQr = () => {
-    const svgCode = QrGen.makeSvg(selectedUrl);
+    const qrHtml = makeQrHtml(selectedUrl);
     Modal.open(`
       <div class="modal__inner">
         <button class="modal__x btn btn--ghost btn--sm btn--icon" type="button" data-action="close-modal" aria-label="Закрыть">${ico('x')}</button>
@@ -1123,7 +1131,7 @@ async function openQrModal() {
         <p class="muted">${esc(Lang.t('qr_sub'))}</p>
 
         <div class="qr-modal-box">
-          <div class="qr-canvas-wrap" aria-label="QR Code">${svgCode}</div>
+          <div class="qr-canvas-wrap" style="width:auto;height:auto;padding:10px;" aria-label="QR Code">${qrHtml}</div>
 
           ${urls.length > 1 ? `
             <div class="qr-ip-pills">
